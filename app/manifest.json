@@ -1,6 +1,7 @@
 {
   "name": "Shim-C.A.T MeasSh Generator",
   "short_name": "Shim-C.A.T",
+  "description": "シム調整の測定表を作り、測定値からシムの調整量・総シム量・判定を出します。パソコン専用です。",
   "lang": "ja",
   "start_url": "./index.html",
   "scope": "./",

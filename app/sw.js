@@ -1,6 +1,6 @@
 /* オフライン用: アプリ本体をキャッシュする。更新したら VERSION を上げる。
  * 新しい版は「待機」になり、画面側の確認（今すぐ更新しますか？）で SKIP_WAITING が届いたら切り替わる。 */
-const VERSION = 'shimcat-v1';
+const VERSION = 'shimcat-v2';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'LICENSE.txt'];
 
 self.addEventListener('install', (e) => {
