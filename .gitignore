@@ -1,0 +1,5 @@
+# wrangler が使う作業用ファイル
+.wrangler
+.dev.vars*
+.env*
+node_modules/
