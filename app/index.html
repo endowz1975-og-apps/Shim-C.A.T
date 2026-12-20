@@ -556,7 +556,7 @@ select.tb{border:1px solid var(--color-border);border-radius:var(--radius-sm);pa
       <div class="menu-dd-item" onclick="document.getElementById('backupFileInput').click();closeMenus()">⬆ データ復元</div>
     </div>
   </div>
-  <input type="file" id="backupFileInput" accept=".json" style="display:none;" onchange="importBackup(this)">
+  <input type="file" id="backupFileInput" style="display:none;" onchange="importBackup(this)">
 
   <!-- 編集メニュー -->
   <div class="menu-item" id="menuEdit">
@@ -1303,7 +1303,7 @@ select.tb{border:1px solid var(--color-border);border-radius:var(--radius-sm);pa
         <div style="font-weight:600;color:var(--color-text);margin-bottom:2px;">⚠ ご利用にあたって</div>
         計算結果（差分・調整量・総シム量・判定）は目安です。シムの手配や調整の前に、<b>図面・現物で必ず確認</b>してください。<br>
         本アプリは個人が開発したもので、計算結果について保証するものではありません。本アプリの利用によって生じた損害（計算結果の誤り、データの消失、機器の不具合などを含む）について、開発者は責任を負いません。ご自身の判断と責任でお使いください。<br>
-        入力したデータは、この端末のこのブラウザの中に保存されます。大事なデータは「ファイル」→「データバックアップ」で保存してください。
+        入力したデータは、この端末のこのブラウザの中に保存されます。大事なデータは「ファイル」→「データバックアップ」で .scnyar ファイルに保存してください。
         <div style="font-weight:600;color:var(--color-text);margin:8px 0 2px;">ライセンス</div>
         MIT ライセンスのオープンソースです。著作権表示とライセンスの全文（<a href="LICENSE.txt" target="_blank" rel="noopener">LICENSE.txt</a>）を残せば、だれでも自由に使う・直す・配ることができます。「現状のまま」提供され、どんな保証もありません。<br>
         Copyright (c) 2026 endowz1975<br>
@@ -1514,7 +1514,7 @@ select.tb{border:1px solid var(--color-border);border-radius:var(--radius-sm);pa
         <ul>
           <li>画面下部のタブで複数のシートを切り替えられます。タブをダブルクリックするとシート名を変更できます</li>
           <li>「ファイル」メニューの「保存」で、ブラウザ内に作業内容が保存されます（同じブラウザで開けば自動的に復元されます）</li>
-          <li>別のパソコン・別のブラウザに作業を引き継ぐ場合は、「データバックアップ」でファイルに書き出し、相手側で「データ復元」から読み込んでください</li>
+          <li>別のパソコン・別のブラウザに作業を引き継ぐ場合は、「データバックアップ」で .scnyar ファイルに書き出し、相手側で「データ復元」から読み込んでください（以前の .json のバックアップも読めます）。インストールしていれば、.scnyar をダブルクリックしても復元できます</li>
           <li>「出力（CSV）」から、測定結果をCSV・Excel・画像の形式で書き出せます</li>
         </ul>
       </div>
@@ -1634,6 +1634,7 @@ select.tb{border:1px solid var(--color-border);border-radius:var(--radius-sm);pa
 
 <div id="toast"></div>
 
+<script src="nyar.js"></script>
 <script>
 function createDefaultTolTable(){
   const t = {};
@@ -3930,38 +3931,42 @@ function saveAllToLS(){
 
 function saveToLS(){ saveAllToLS(); }  // 後方互換
 
-// 全シートデータをJSONファイルとして書き出す（別PC・別ブラウザへの引き継ぎ用）
-function exportBackup(){
+// データバックアップ・復元: Ore-Apps 共通の Nyar 形式（nyar.js）、拡張子 .scnyar。以前の .json も読める
+const nyarApp = 'shimcat';
+// 全シートデータをファイルに書き出す（別PC・別ブラウザへの引き継ぎ用）
+async function exportBackup(){
   syncSettingsFromUI();
   if(activeSheetId){
     const cur = sheets.find(s=>s.id===activeSheetId);
     if(cur) cur.data = JSON.parse(JSON.stringify(D));
   }
   const backup = { sheets, activeSheetId, exportedAt: new Date().toISOString(), app: 'Shim-C.A.T' };
-  const json = JSON.stringify(backup, null, 2);
-  const blob = new Blob([json], {type: 'application/json'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const ts = new Date();
   const pad = n => String(n).padStart(2,'0');
-  const fname = `ShimCAT_backup_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}_${pad(ts.getHours())}${pad(ts.getMinutes())}.json`;
-  a.href = url;
-  a.download = fname;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  const fname = `ShimCAT_backup_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}_${pad(ts.getHours())}${pad(ts.getMinutes())}` + Nyar.ext(nyarApp);
+  Nyar.save(fname, await Nyar.build(nyarApp, backup));
   toast('データバックアップを書き出しました');
 }
 
 // バックアップファイルから全シートデータを復元
 function importBackup(inputEl){
   const file = inputEl.files && inputEl.files[0];
-  if(!file) return;
-  const reader = new FileReader();
-  reader.onload = (e)=>{
+  inputEl.value = ''; // 同じファイルを連続選択できるようにリセット
+  if(file) restoreBackupFile(file);
+}
+async function restoreBackupFile(file){
+  let text;
+  try{
+    const n = await Nyar.read(file, [nyarApp]);
+    text = n ? n.manifest : await file.text();
+  } catch(err){
+    if(Nyar.isOtherApp(err)) Nyar.showOtherApp(err);
+    else toast('データバックアップファイルの読込に失敗しました');
+    return;
+  }
+  {
     try{
-      const backup = JSON.parse(e.target.result);
+      const backup = JSON.parse(text);
       if(!backup || !Array.isArray(backup.sheets) || backup.sheets.length===0){
         toast('データバックアップファイルの形式が正しくありません'); return;
       }
@@ -3988,12 +3993,15 @@ function importBackup(inputEl){
       );
     } catch(err){
       toast('データバックアップファイルの読込に失敗しました');
-    } finally {
-      inputEl.value = ''; // 同じファイルを連続選択できるようにリセット
     }
-  };
-  reader.readAsText(file);
+  }
 }
+document.getElementById('backupFileInput').accept = Nyar.accept(nyarApp, '.json', 'application/json');
+// インストールしたアプリで .scnyar をダブルクリックしたとき（復元と同じく、置き換える前に確認する）
+if('launchQueue' in window) launchQueue.setConsumer(async p=>{
+  const h = p.files && p.files[0];
+  if(h) restoreBackupFile(await h.getFile());
+});
 
 // localStorage 読込
 function loadFromLS(){
